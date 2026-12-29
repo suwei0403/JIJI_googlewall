@@ -119,6 +119,24 @@ header.top{
 .lk .tools{position:absolute;top:6px;right:8px;display:flex;gap:4px;opacity:0;transition:.15s}
 .lk:hover .tools{opacity:1}
 .lk .tools button{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:2px 7px;font-size:11px;color:var(--ink-2)}
+.secs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px;padding:4px 0 44px}
+.sec{position:relative;display:flex;flex-direction:column;gap:8px;text-align:left;cursor:pointer;
+  background:var(--surface);border:1px solid var(--line);border-top:6px solid var(--sec,var(--accent));
+  border-radius:var(--r-l);padding:24px 22px 20px;box-shadow:var(--raise);transition:transform .15s,box-shadow .15s}
+.sec:hover{transform:translateY(-4px)}
+.sec .emo{font-size:40px;line-height:1}
+.sec h3{font-size:23px;font-weight:800}
+.sec .sd{font-size:13.5px;color:var(--ink-3);line-height:1.5;min-height:2.8em}
+.sec .sn{margin-top:6px;font-family:"DM Mono",monospace;font-size:13px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.sec .sn b{color:var(--sec,var(--accent));font-weight:600}
+.sec .go{position:absolute;right:18px;bottom:18px;color:var(--sec,var(--accent));font-weight:800;font-size:18px}
+.postcat{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-3);flex:none}
+.postcat select{border:1px solid var(--line);background:var(--surface);border-radius:99px;
+  padding:5px 10px;font-size:12.5px;color:var(--ink);max-width:190px}
+.ytprev{margin-top:10px;display:flex;align-items:center;gap:12px;border:1px solid var(--line);
+  border-radius:var(--r-m,10px);padding:8px;background:var(--surface-2)}
+.ytprev img{width:132px;height:74px;object-fit:cover;border-radius:8px;flex:none}
+.ytprev span{font-size:12.5px;color:var(--ink-2)}
 .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;padding-bottom:64px}
 .cat{position:relative;display:flex;flex-direction:column;gap:6px;text-align:left;
   background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--cat,var(--accent));
@@ -324,10 +342,9 @@ header.top{
   <section id="home">
     <div class="home-head">
       <div>
-        <h2>我的作品分類</h2>
-        <p id="home-sub">請選擇一個分類，進去看作品或貼上自己的作品。</p>
+        <h2>創客作品牆</h2>
+        <p id="home-sub">選一個分頁進去。網頁程式、影片、照片各自一頁，不會混在一起。</p>
       </div>
-      <button class="btn primary" id="cat-add" type="button" hidden>＋ 新增分類</button>
     </div>
     <div class="links-head" id="links-head" hidden>
       <h3>老師的</h3>
@@ -335,13 +352,18 @@ header.top{
     </div>
     <div class="links" id="links" hidden></div>
 
-    <div class="links-head"><h3>作品分類</h3></div>
-    <div class="cats" id="cats"><p class="hint">載入分類中…</p></div>
+    <div class="secs" id="secs"></div>
+
+    <div class="links-head" id="cats-head" hidden>
+      <h3>分類管理（只有管理者看得到）</h3>
+      <button class="btn" id="cat-add" type="button" hidden>＋ 新增分類</button>
+    </div>
+    <div class="cats" id="cats" hidden><p class="hint">載入分類中…</p></div>
   </section>
 
   <div id="wallview" hidden>
   <div class="controls">
-    <button class="btn ghost" id="back-cats" type="button">← 所有分類</button>
+    <button class="btn ghost" id="back-cats" type="button">← 回首頁</button>
     <div class="wallhead"><h2 id="wall-title">作品牆</h2><span id="wall-sub">作品依編號排列</span></div>
     <div class="chips" id="filters"></div>
     <label class="search">
@@ -364,7 +386,10 @@ header.top{
 
   <div class="dropzone" id="dropzone">
     <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 15V4M7 8l5-5 5 5"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg></span>
-    <span><b>把作品檔案直接拖進這個視窗</b>，一次拖幾十個都可以，系統會逐一上傳並自動編號。支援 .html 網頁程式、圖片、影片、音訊。</span>
+    <span id="drop-copy"></span>
+    <label class="postcat" id="postcat-wrap"><span>貼到分類</span>
+      <select id="postcat" aria-label="要把作品貼到哪一個分類"></select>
+    </label>
     <button class="btn primary" id="btn-add" type="button">＋ 其他方式貼上</button>
   </div>
 
@@ -398,7 +423,13 @@ header.top{
       <div class="field" id="f-url" hidden>
         <span class="lab">作品連結</span>
         <input type="url" id="w-url" placeholder="https://">
-        <span class="hint">同學按「開啟作品」會在新分頁打開。適合 YouTube、Google 簡報、Scratch。</span>
+        <span class="hint">同學按「開啟作品」會在新分頁打開。適合 Google 簡報、Scratch。</span>
+      </div>
+      <div class="field" id="f-yt" hidden>
+        <span class="lab">YouTube 影片網址</span>
+        <input type="url" id="w-yt" placeholder="https://www.youtube.com/watch?v=...">
+        <span class="hint">貼影片頁網址、分享短網址（youtu.be）或 Shorts 都可以。同學點開會直接在作品牆裡播放。</span>
+        <div class="ytprev" id="ytprev" hidden></div>
       </div>
       <div class="field"><span class="lab">說明（可略，大家都看得到）</span><textarea id="w-desc" maxlength="600" placeholder="怎麼玩、用到哪些技巧？"></textarea></div>
       <div class="comp-foot">
@@ -535,12 +566,65 @@ header.top{
 
   var TYPES = {
     web:   { name: "網頁程式", desc: "貼原始碼，點開直接執行", color: "var(--t-web)",   input: "code" },
-    image: { name: "圖片",     desc: "插畫、海報、截圖",       color: "var(--t-image)", input: "file", accept: "image/*" },
-    video: { name: "影片",     desc: "短片、錄影、動畫",       color: "var(--t-video)", input: "file", accept: "video/*" },
+    image: { name: "照片",     desc: "插畫、海報、截圖",       color: "var(--t-image)", input: "file", accept: "image/*" },
+    video: { name: "上傳影片", desc: "自己拍的短片、錄影",     color: "var(--t-video)", input: "file", accept: "video/*" },
+    yt:    { name: "YouTube",  desc: "貼 YouTube 影片網址",    color: "var(--t-video)", input: "yt" },
     audio: { name: "音樂",     desc: "配樂、音效、錄音",       color: "var(--t-audio)", input: "file", accept: "audio/*" },
     link:  { name: "連結",     desc: "外部網站、雲端作品",     color: "var(--t-link)",  input: "url" }
   };
-  var ORDER = ["web", "image", "video", "audio", "link"];
+  var ORDER = ["web", "image", "video", "yt", "audio", "link"];
+
+  /* ------------------------------------------------------------------
+   * 三個獨立分頁。首頁點進哪一頁，就只看得到那一種作品，
+   * 也只貼得上那一種作品，不會混在一起。
+   * types = 這一頁顯示哪些形式；post = 這一頁可以貼哪些形式。
+   * ------------------------------------------------------------------ */
+  var SECTIONS = [
+    {
+      id: "web", name: "網頁程式", icon: "🌐", color: "#2B4CF0",
+      desc: "自己寫的網頁、小遊戲，同學點開直接玩",
+      types: ["web"], post: ["web"],
+      drop: "把 <b>.html 網頁檔</b>直接拖進這個視窗，一次拖幾十個都可以。",
+      accept: ".html,.htm", takes: function (t) { return t === "web"; },
+      reject: "這一頁只收網頁程式（.html）。照片請到「照片」頁，影片請到「影片」頁。"
+    },
+    {
+      id: "video", name: "影片", icon: "🎬", color: "#C2740F",
+      desc: "貼 YouTube 網址，或直接上傳影片檔",
+      types: ["video", "yt"], post: ["yt", "video"],
+      drop: "把<b>影片檔</b>直接拖進這個視窗（mp4、webm、mov），或按下面的按鈕貼 YouTube 網址。",
+      accept: "video/*", takes: function (t) { return t === "video"; },
+      reject: "這一頁只收影片。照片請到「照片」頁，網頁程式請到「網頁程式」頁。"
+    },
+    {
+      id: "photo", name: "照片", icon: "📷", color: "#128A62",
+      desc: "插畫、海報、截圖、作品照",
+      types: ["image"], post: ["image"],
+      drop: "把<b>照片</b>直接拖進這個視窗，一次拖幾十張都可以。",
+      accept: "image/*", takes: function (t) { return t === "image"; },
+      reject: "這一頁只收照片。影片請到「影片」頁，網頁程式請到「網頁程式」頁。"
+    },
+    {
+      id: "other", name: "其他作品", icon: "🎵", color: "#6F4BE0",
+      desc: "音樂、音效，以及放在別的網站的作品",
+      types: ["audio", "link"], post: ["audio", "link"],
+      drop: "把<b>音訊檔</b>直接拖進這個視窗（mp3、wav、m4a）。",
+      accept: "audio/*", takes: function (t) { return t === "audio"; },
+      reject: "這一頁只收音訊檔。其他形式請到對應的分頁。"
+    }
+  ];
+  function secById(id) {
+    for (var i = 0; i < SECTIONS.length; i++) { if (SECTIONS[i].id === id) { return SECTIONS[i]; } }
+    return null;
+  }
+  /** 從各種 YouTube 網址取出影片代號，取不到就回空字串（伺服器會再檢查一次） */
+  function ytId(url) {
+    var s = String(url || "").trim();
+    var m = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/.exec(s);
+    if (m) { return m[1]; }
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) { return s; }
+    return "";
+  }
   var AVCOLORS = ["#2B4CF0", "#D9445A", "#128A62", "#6F4BE0", "#C2740F", "#0E7C8B", "#B0356F"];
   var CHUNK = 3 * 1024 * 1024;      // 每段上傳 3 MB
   var POLL_MS = 45000;              // 每 45 秒抓一次新資料（一整班同時上線時才不會把伺服器打爆）
@@ -624,12 +708,15 @@ header.top{
 
   var me = { owner: "", name: "", cls: "", isAdmin: false, classes: ["501", "502", "503", "504", "601", "602", "603", "604"] };
   var view = "";
-  var state = { works: [], comments: [], filter: "all", sort: "no", q: "" };
+  var state = { works: [], comments: [], filter: "all", cat: "all", sort: "no", q: "" };
   var openId = null, busy = false;
   var lastSig = "", lastIds = "", lastAdmin = null, cardIndex = {};
   var links = [];       // 老師放在首頁的連結
   var cats = [];        // 老師建立的分類
-  var curCat = null;    // 目前進去的分類，null 表示在分類首頁
+  var typeCounts = {};      // 全部班級各形式的作品數
+  var typeCountsCls = {};   // 自己班各形式的作品數
+  var curSec = null;    // 目前進去的分頁（網頁程式／影片／照片／其他），null 表示在首頁
+  var postCat = "";     // 這次要把作品貼到哪一個分類（分頁上方的下拉選單）
   var NO_CAT = "none";
 
   function cmtsOf(id) {
@@ -666,19 +753,54 @@ header.top{
   }
 
   function paintRoute() {
-    var home = !curCat;
+    var home = !curSec;
     $("#home").hidden = !home;
     $("#wallview").hidden = home;
     $("#classbar").style.display = home ? "none" : "";
     document.querySelector(".counts").style.display = home ? "none" : "";
     $("#cat-add").hidden = !me.isAdmin;
+    $("#cats-head").hidden = !home || !me.isAdmin;
+    $("#cats").hidden = !home || !me.isAdmin;
     $("#links-head").hidden = home ? !(links.length || me.isAdmin) : true;
     $("#links").hidden = !home || !links.length;
     if (!home) {
-      $("#wall-title").textContent = curCat.name;
+      $("#wall-title").textContent = curSec.icon + " " + curSec.name;
       $("#wall-sub").textContent = view + " 班 · " +
         { no: "依編號排列", "new": "最新貼上的在前", likes: "讚最多的在前", cmts: "評論最多的在前" }[state.sort];
+      $("#drop-copy").innerHTML = curSec.drop;
+      $("#btn-add").textContent = curSec.id === "video" ? "＋ 貼 YouTube 網址" : "＋ 其他方式貼上";
+      $("#w-file").accept = curSec.accept || "";
     }
+  }
+
+  /* ================= 首頁的三個分頁 ================= */
+  function renderSecs() {
+    var box = $("#secs");
+    box.textContent = "";
+    SECTIONS.forEach(function (s) {
+      if (s.id === "other" && !me.isAdmin && !secCount(s)) { return; }   // 沒有這類作品就不擺空分頁
+      var card = el("button", "sec");
+      card.type = "button";
+      card.style.setProperty("--sec", s.color);
+      card.setAttribute("aria-label", "進入分頁：" + s.name);
+      var emo = el("div", "emo"); emo.textContent = s.icon; card.appendChild(emo);
+      var h3 = el("h3"); h3.textContent = s.name; card.appendChild(h3);
+      var sd = el("div", "sd"); sd.textContent = s.desc; card.appendChild(sd);
+      var sn = el("div", "sn");
+      var n = secCount(s);
+      sn.innerHTML = "共 <b>" + n + "</b> 件作品";
+      card.appendChild(sn);
+      var go = el("span", "go"); go.textContent = "→"; card.appendChild(go);
+      card.addEventListener("click", function () { enterSec(s); });
+      box.appendChild(card);
+    });
+  }
+  /** 這個分頁一共有幾件作品（listCats 回傳的形式統計） */
+  function secCount(s, clsOnly) {
+    var src = clsOnly ? typeCountsCls : typeCounts;
+    var n = 0;
+    s.types.forEach(function (t) { n += src[t] || 0; });
+    return n;
   }
 
   /* ---- 老師的連結 ---- */
@@ -693,8 +815,8 @@ header.top{
     var box = $("#links");
     box.textContent = "";
     var show = links.length || me.isAdmin;
-    $("#links-head").hidden = !show || !!curCat;
-    box.hidden = !show || !!curCat || !links.length;
+    $("#links-head").hidden = !show || !!curSec;
+    box.hidden = !show || !!curSec || !links.length;
     $("#link-add").hidden = !me.isAdmin;
     links.forEach(function (l) {
       var a = el("a", "lk");
@@ -768,8 +890,13 @@ header.top{
   function loadCats() {
     return api("listCats").then(function (r) {
       cats = r.cats;
+      typeCounts = r.byType || {};
+      typeCountsCls = r.byTypeCls || {};
       if (r.isAdmin !== me.isAdmin) { me.isAdmin = r.isAdmin; paintMe(); }
+      renderSecs();
       renderCats();
+      renderPostCat();
+      renderCatChips();
       renderLinks();
       paintRoute();
       return loadLinks();
@@ -808,7 +935,9 @@ header.top{
       var cn = el("div", "cn");
       cn.innerHTML = "共 <b>" + c.count + "</b> 件" + (me.cls ? "　" + me.cls + " 班 <b>" + c.countCls + "</b> 件" : "");
       card.appendChild(cn);
-      card.addEventListener("click", function () { enterCat(c); });
+      // 這裡是老師的分類管理區，點卡片＝編輯這個分類
+      card.setAttribute("aria-label", c.fixed ? c.name : "編輯分類：" + c.name);
+      card.addEventListener("click", function () { if (!c.fixed) { openCatDialog(c); } });
 
       if (me.isAdmin && !c.fixed) {
         var tools = el("div", "tools");
@@ -857,21 +986,66 @@ header.top{
     api("reorderCats", ids).then(loadCats).catch(function (err) { toast(err.message); loadCats(); });
   }
 
-  function enterCat(c) {
-    curCat = c;
+  function enterSec(s) {
+    curSec = s;
+    state.cat = "all";
+    state.filter = "all";
     lastSig = ""; lastIds = ""; cardIndex = {};
     state.works = []; state.comments = [];
+    setCompType(s.post[0]);
+    renderCatChips();
     paintRoute();
     renderWall();
     reload();
   }
   function goHome() {
     if (openId) { closeSheet(); }
-    curCat = null;
+    curSec = null;
     $("#composer").hidden = true;
     paintRoute();
     loadCats();
   }
+
+  /* ---- 分頁裡的分類篩選（晶片）與「要貼到哪個分類」（下拉） ---- */
+  function renderCatChips() {
+    var box = $("#filters");
+    box.textContent = "";
+    if (!curSec) { return; }
+    var defs = [{ id: "all", name: "全部分類", color: "" }].concat(cats);
+    defs.forEach(function (c) {
+      var b = el("button", "chip");
+      b.type = "button";
+      b.dataset.k = c.id;
+      b.setAttribute("aria-pressed", String(state.cat === c.id));
+      if (c.color) { var dot = el("span", "dot"); dot.style.background = c.color; b.appendChild(dot); }
+      b.appendChild(document.createTextNode(c.id === "all" ? c.name : (c.icon || "") + " " + c.name));
+      b.addEventListener("click", function () {
+        state.cat = c.id;
+        Array.prototype.forEach.call(box.children, function (x) {
+          x.setAttribute("aria-pressed", String(x.dataset.k === c.id));
+        });
+        renderWall();
+      });
+      box.appendChild(b);
+    });
+  }
+  function renderPostCat() {
+    var sel = $("#postcat");
+    var keep = postCat;
+    sel.textContent = "";
+    var usable = cats.filter(function (c) { return !c.archived; });
+    if (!usable.length) { usable = [{ id: NO_CAT, name: "未分類作品" }]; }
+    usable.forEach(function (c) {
+      var o = el("option");
+      o.value = c.id;
+      o.textContent = (c.icon ? c.icon + " " : "") + c.name;
+      sel.appendChild(o);
+    });
+    var has = usable.some(function (c) { return c.id === keep; });
+    postCat = has ? keep : usable[0].id;
+    sel.value = postCat;
+  }
+  $("#postcat").addEventListener("change", function (e) { postCat = e.target.value; });
   $("#back-cats").addEventListener("click", goHome);
 
   /* ---- 新增／編輯分類（只有老師看得到入口，伺服器也會再擋一次） ---- */
@@ -1109,28 +1283,7 @@ header.top{
   });
 
   /* ================= 篩選排序 ================= */
-  var filters = $("#filters");
-  (function buildFilters() {
-    var defs = [{ k: "all", n: "全部" }].concat(ORDER.map(function (k) {
-      return { k: k, n: TYPES[k].name, c: TYPES[k].color };
-    }));
-    defs.forEach(function (d) {
-      var b = el("button", "chip");
-      b.type = "button";
-      b.setAttribute("aria-pressed", String(state.filter === d.k));
-      b.dataset.k = d.k;
-      if (d.c) { var dot = el("span", "dot"); dot.style.background = d.c; b.appendChild(dot); }
-      b.appendChild(document.createTextNode(d.n));
-      b.addEventListener("click", function () {
-        state.filter = d.k;
-        Array.prototype.forEach.call(filters.children, function (c) {
-          c.setAttribute("aria-pressed", String(c.dataset.k === d.k));
-        });
-        renderWall();
-      });
-      filters.appendChild(b);
-    });
-  }());
+  /* 形式的篩選已經由分頁本身決定，這裡的晶片改成分類篩選（見 renderCatChips） */
   $("#q").addEventListener("input", function (e) { state.q = e.target.value.trim().toLowerCase().replace(/^#/, ""); renderWall(); });
   $("#sort").addEventListener("change", function (e) {
     state.sort = e.target.value;
@@ -1261,7 +1414,10 @@ header.top{
   function glyph(w) {
     var g = el("div", "glyph");
     var big = el("span", "big mono");
-    big.textContent = w.type === "audio" ? "♪ 音訊作品" : w.type === "link" ? "↗ 外部連結" : TYPES[w.type].name;
+    big.textContent = w.type === "audio" ? "♪ 音訊作品"
+      : w.type === "link" ? "↗ 外部連結"
+      : w.type === "yt" ? "▶ YouTube 影片"
+      : (TYPES[w.type] || TYPES.link).name;
     g.appendChild(big);
     if (w.type === "link" && w.url) {
       var d = el("span"); d.style.fontSize = "12px";
@@ -1272,7 +1428,16 @@ header.top{
   }
   function cardPreview(w) {
     var box = el("div", "prev");
-    if ((w.type === "image" || w.type === "video") && w.fileId) {
+    if (w.type === "yt" && ytId(w.url)) {
+      var yi = el("img");
+      yi.alt = "作品 #" + w.no;
+      yi.loading = "lazy";
+      yi.referrerPolicy = "no-referrer";
+      yi.src = "https://i.ytimg.com/vi/" + ytId(w.url) + "/hqdefault.jpg";
+      yi.addEventListener("error", function () { box.textContent = ""; box.appendChild(glyph(w)); });
+      box.appendChild(yi);
+      var yt = el("span", "runtag"); yt.textContent = "▶ 播放"; box.appendChild(yt);
+    } else if ((w.type === "image" || w.type === "video") && w.fileId) {
       var img = el("img");
       img.alt = "作品 #" + w.no;
       img.loading = "lazy";
@@ -1297,6 +1462,9 @@ header.top{
   /* ================= 作品牆 ================= */
   function visibleWorks() {
     var out = state.works.filter(function (w) {
+      // 分頁決定形式：這一頁只看得到屬於這一頁的作品
+      if (curSec && curSec.types.indexOf(w.type) < 0) { return false; }
+      if (state.cat !== "all" && (w.catId || NO_CAT) !== state.cat) { return false; }
       if (state.filter !== "all" && w.type !== state.filter) { return false; }
       if (!state.q) { return true; }
       if (String(w.no) === state.q) { return true; }
@@ -1375,9 +1543,10 @@ header.top{
       var e = el("div", "empty");
       var h = el("h3"), p = el("p");
       p.style.margin = "0";
+      var secName = curSec ? curSec.name : "作品";
       if (state.works.length) {
-        h.textContent = "沒有符合的作品";
-        p.textContent = "換個關鍵字或篩選條件試試。";
+        h.textContent = view + " 班還沒有「" + secName + "」";
+        p.textContent = "別的分頁可能有。回首頁換一頁看看，或換個關鍵字、換個分類。";
       } else {
         h.textContent = view + " 班的牆上還空著";
         p.textContent = view === me.cls ? "把作品檔案拖進視窗，你就是 #1。" : "這個班還沒有人貼作品。";
@@ -1485,7 +1654,23 @@ header.top{
   function stageFor(w) {
     var stage = el("div", "stage");
     var inner = el("div", "stage-in");
-    if (w.type === "web" && w.fileId) {
+    if (w.type === "yt" && ytId(w.url)) {
+      var yf = el("iframe", "live");
+      yf.src = "https://www.youtube-nocookie.com/embed/" + ytId(w.url) + "?rel=0";
+      yf.allow = "accelerometer; encrypted-media; picture-in-picture; fullscreen";
+      yf.allowFullscreen = true;
+      yf.referrerPolicy = "strict-origin-when-cross-origin";
+      yf.title = "作品 #" + w.no;
+      inner.style.display = "block";
+      inner.appendChild(yf);
+      // 有些影片的作者關掉了嵌入播放，留一條後路
+      var yg = el("a");
+      yg.href = "https://www.youtube.com/watch?v=" + ytId(w.url);
+      yg.target = "_blank"; yg.rel = "noopener noreferrer";
+      yg.textContent = "播不出來？在 YouTube 開啟 ↗";
+      yg.style.cssText = "display:block;padding:8px 2px 0;font-size:12.5px;color:var(--ink-3)";
+      inner.appendChild(yg);
+    } else if (w.type === "web" && w.fileId) {
       inner.style.display = "block";
       inner.appendChild(sandboxFrame(w, true));
     } else if (w.type === "image" && w.fileId) {
@@ -1793,10 +1978,11 @@ header.top{
     var type = classify(f);
     var title = extra.title || baseName(f.name);
     if (!type) { return Promise.reject(new Error("不支援這種檔案（." + (extOf(f.name) || "?") + "）")); }
+    if (curSec && !curSec.takes(type)) { return Promise.reject(new Error(curSec.reject)); }
     if (type === "web") {
       return readText(f).then(function (code) {
         if (!code.trim()) { throw new Error("檔案是空的"); }
-        return api("postCode", curCat ? curCat.id : "", title, code, extra.desc || "", extra.tags || []);
+        return api("postCode", postCat, title, code, extra.desc || "", extra.tags || []);
       });
     }
     var sid = Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -1814,7 +2000,7 @@ header.top{
       }(i));
     }
     return seq.then(function () {
-      return api("finishUpload", curCat ? curCat.id : "", sid, ids, f.name, f.type, type,
+      return api("finishUpload", postCat, sid, ids, f.name, f.type, type,
         title, extra.desc || "", extra.tags || []);
     });
   }
@@ -1822,8 +2008,13 @@ header.top{
   function handleFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) { return; }
-    if (!curCat) { toast("先點進一個分類，再把檔案放進來"); return; }
+    if (!curSec) { toast("先點進一個分頁，再把檔案放進來"); return; }
     if (busy) { toast("上一批還在上傳，等它完成再拖"); return; }
+    // 分頁只收自己那一種檔案，形式才不會混在一起
+    var wrong = files.filter(function (f) { return !curSec.takes(classify(f)); });
+    files = files.filter(function (f) { return curSec.takes(classify(f)); });
+    if (wrong.length) { toast(curSec.reject + "（已略過 " + wrong.length + " 個檔案）", !files.length); }
+    if (!files.length) { return; }
     ensureMe().then(function (ok) {
       if (!ok) { return; }
       if (view !== me.cls) { setView(me.cls); }
@@ -1857,9 +2048,9 @@ header.top{
     if (!hasFiles(e)) { return; }
     e.preventDefault();
     dragDepth++;
-    $("#dc-title").textContent = curCat
-      ? "放開就貼到「" + curCat.name + "」· " + (me.cls || "你的") + " 班"
-      : "請先點進一個分類";
+    $("#dc-title").textContent = curSec
+      ? "放開就貼到「" + curSec.name + "」· " + (me.cls || "你的") + " 班"
+      : "請先點進一個分頁";
     $("#dragcover").hidden = false;
   });
   window.addEventListener("dragover", function (e) { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } });
@@ -1879,9 +2070,12 @@ header.top{
   /* ================= 表單 ================= */
   var compType = "web";
   var pickedFiles = [];
-  (function buildTypeGrid() {
+  /** 只列出目前分頁能貼的形式；只有一種時整列隱藏，表單就乾淨多了 */
+  function buildTypeGrid() {
     var g = $("#typegrid");
-    ORDER.forEach(function (k) {
+    g.textContent = "";
+    var list = curSec ? curSec.post : ORDER;
+    list.forEach(function (k) {
       var t = TYPES[k];
       var b = el("button", "tbtn");
       b.type = "button"; b.dataset.k = k; b.style.color = t.color;
@@ -1890,23 +2084,38 @@ header.top{
       b.addEventListener("click", function () { setCompType(k); });
       g.appendChild(b);
     });
-  }());
+    g.parentNode.hidden = list.length < 2;
+  }
   function setCompType(k) {
     compType = k;
     pickedFiles = [];
     $("#w-file").value = "";
     $("#drop-text").textContent = "點這裡選檔案（可以一次選很多個）";
-    Array.prototype.forEach.call($("#typegrid").children, function (c) {
-      c.setAttribute("aria-pressed", String(c.dataset.k === k));
-    });
+    buildTypeGrid();
     var mode = TYPES[k].input;
     $("#f-code").hidden = mode !== "code";
     $("#f-file").hidden = mode !== "file";
     $("#f-url").hidden = mode !== "url";
+    $("#f-yt").hidden = mode !== "yt";
     if (mode === "file") { $("#w-file").accept = TYPES[k].accept || ""; }
     $("#comp-err").textContent = "";
   }
   setCompType("web");
+  /* YouTube 網址貼進來就先顯示縮圖，貼錯就看得出來 */
+  $("#w-yt").addEventListener("input", function (e) {
+    var id = ytId(e.target.value);
+    var box = $("#ytprev");
+    box.textContent = "";
+    box.hidden = !id;
+    if (!id) { return; }
+    var im = el("img");
+    im.src = "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg";
+    im.alt = "";
+    im.referrerPolicy = "no-referrer";
+    var sp = el("span");
+    sp.textContent = "找到影片了，同學點開會直接在作品牆裡播放。";
+    box.appendChild(im); box.appendChild(sp);
+  });
   $("#btn-add").addEventListener("click", function () {
     ensureMe().then(function (ok) {
       if (!ok) { return; }
@@ -1935,9 +2144,11 @@ header.top{
     var tags = $("#w-tags").value.trim().split(/[\s,，、#]+/).filter(Boolean).slice(0, 6);
     var code = $("#w-code").value;
     var url = $("#w-url").value.trim();
+    var yturl = $("#w-yt").value.trim();
 
     if (mode === "code" && !code.trim()) { errBox.textContent = "把程式碼貼進來，同學才點得開。"; return; }
     if (mode === "url" && !/^https?:\/\/.+/i.test(url)) { errBox.textContent = "連結要以 http:// 或 https:// 開頭。"; return; }
+    if (mode === "yt" && !ytId(yturl)) { errBox.textContent = "看不懂這個 YouTube 網址。到影片頁按「分享」，把網址整串複製過來。"; return; }
     if (mode === "file" && !pickedFiles.length) { errBox.textContent = "選至少一個要上傳的檔案。"; return; }
 
     ensureMe().then(function (ok) {
@@ -1946,8 +2157,9 @@ header.top{
       var btn = $("#comp-submit");
       btn.disabled = true; btn.textContent = "貼上中…";
       var job;
-      var cid = curCat ? curCat.id : "";
+      var cid = postCat;
       if (mode === "code") { job = api("postCode", cid, title, code, desc, tags); }
+      else if (mode === "yt") { job = api("postYT", cid, title, yturl, desc, tags); }
       else if (mode === "url") { job = api("postLink", cid, title, url, desc, tags); }
       else if (pickedFiles.length === 1) {
         job = uploadFile(pickedFiles[0], { title: title, desc: desc, tags: tags }, function (part, total) {
@@ -1971,10 +2183,11 @@ header.top{
       }
       job.then(function (result) {
         $("#composer").hidden = true;
-        ["#w-title", "#w-desc", "#w-tags", "#w-code", "#w-url"].forEach(function (sel) { $(sel).value = ""; });
+        ["#w-title", "#w-desc", "#w-tags", "#w-code", "#w-url", "#w-yt"].forEach(function (sel) { $(sel).value = ""; });
         pickedFiles = []; $("#w-file").value = "";
         $("#drop-text").textContent = "點這裡選檔案（可以一次選很多個）";
-        toast("已貼上「" + (curCat ? curCat.name : "") + "」：作品 " +
+        $("#ytprev").hidden = true;
+        toast("已貼上「" + (curSec ? curSec.name : "") + "」：作品 " +
           (String(result).charAt(0) === "#" ? result : "#" + result));
         return reload();
       }).catch(function (err) {
@@ -1987,10 +2200,10 @@ header.top{
 
   /* ================= 載入 ================= */
   function reload() {
-    if (!curCat) { return loadCats(); }
+    if (!curSec) { return loadCats(); }
     if (!view) { return Promise.resolve(); }
     var cls = view;
-    return api("listWorks", cls, curCat ? curCat.id : "").then(function (r) {
+    return api("listWorks", cls, "").then(function (r) {
       if (cls !== view) { return; }
       var sig = cls + "|" + r.isAdmin + "|" + JSON.stringify(r.works) + "|" + JSON.stringify(r.comments);
       if (sig === lastSig) { return; }          // 沒有人動過，畫面就別碰
