@@ -135,6 +135,15 @@ header.top{
 .postcat{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--ink-3);flex:none}
 .postcat select{border:1px solid var(--line);background:var(--surface);border-radius:99px;
   padding:5px 10px;font-size:12.5px;color:var(--ink);max-width:190px}
+.prompt-prev{display:block;padding:0}
+.prev .ptext{margin:0;padding:16px 16px 34px;font-family:"DM Mono",monospace;font-size:12.5px;line-height:1.65;
+  color:var(--ink-2);white-space:pre-wrap;overflow-wrap:anywhere;max-height:230px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(180deg,#000 68%,transparent);mask-image:linear-gradient(180deg,#000 68%,transparent)}
+.prompt-stage{display:block;padding:20px;text-align:left;max-height:100%;overflow:auto}
+.prompt-stage .btn{margin-bottom:14px}
+.prompt-stage pre{margin:0;font-family:"DM Mono",monospace;font-size:14px;line-height:1.75;color:var(--ink);
+  white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface-2);border:1px solid var(--line);
+  border-radius:var(--r-m);padding:16px;-webkit-user-select:text;user-select:text}
 .ytprev{margin-top:10px;display:flex;align-items:center;gap:12px;border:1px solid var(--line);
   border-radius:var(--r-m,10px);padding:8px;background:var(--surface-2)}
 .ytprev img{width:132px;height:74px;object-fit:cover;border-radius:8px;flex:none}
@@ -427,6 +436,11 @@ header.top{
         <input type="url" id="w-url" placeholder="https://">
         <span class="hint">同學按「開啟作品」會在新分頁打開。適合 Google 簡報、Scratch。</span>
       </div>
+      <div class="field" id="f-prompt" hidden>
+        <span class="lab">提示詞內容</span>
+        <textarea id="w-prompt" maxlength="5000" spellcheck="false" placeholder="把你給 AI 的指令整段貼進來"></textarea>
+        <span class="hint"><span id="prompt-count">0</span> / 5000 字。同學看得到全文，也可以一鍵複製去用。</span>
+      </div>
       <div class="field" id="f-yt" hidden>
         <span class="lab">YouTube 影片網址</span>
         <input type="url" id="w-yt" placeholder="https://www.youtube.com/watch?v=...">
@@ -572,9 +586,10 @@ header.top{
     video: { name: "上傳影片", desc: "自己拍的短片、錄影",     color: "var(--t-video)", input: "file", accept: "video/*" },
     yt:    { name: "YouTube",  desc: "貼 YouTube 影片網址",    color: "var(--t-video)", input: "yt" },
     audio: { name: "音樂",     desc: "配樂、音效、錄音",       color: "var(--t-audio)", input: "file", accept: "audio/*" },
-    link:  { name: "連結",     desc: "外部網站、雲端作品",     color: "var(--t-link)",  input: "url" }
+    link:  { name: "連結",     desc: "外部網站、雲端作品",     color: "var(--t-link)",  input: "url" },
+    prompt:{ name: "提示詞",   desc: "貼你給 AI 的指令",       color: "var(--t-web)",   input: "prompt" }
   };
-  var ORDER = ["web", "image", "video", "yt", "audio", "link"];
+  var ORDER = ["web", "image", "video", "yt", "audio", "link", "prompt"];
 
   /* ------------------------------------------------------------------
    * 三個獨立分頁。首頁點進哪一頁，就只看得到那一種作品，
@@ -605,6 +620,14 @@ header.top{
       drop: "把<b>照片</b>直接拖進這個視窗，一次拖幾十張都可以。",
       accept: "image/*", takes: function (t) { return t === "image"; },
       reject: "這一頁只收照片。影片請到「影片」頁，網頁程式請到「網頁程式」頁。"
+    },
+    {
+      id: "prompt", name: "提示詞", icon: "💬", color: "#0E7C8B",
+      desc: "老師放上來的 AI 指令，可以直接複製去用",
+      types: ["prompt"], post: ["prompt"], teacherOnly: true,
+      drop: "提示詞直接用打字的。按右邊的按鈕，把給 AI 的指令貼進去。",
+      accept: "", takes: function () { return false; },
+      reject: "這一頁只收提示詞，要用打字的貼。"
     },
     {
       id: "other", name: "其他作品", icon: "🎵", color: "#6F4BE0",
@@ -769,8 +792,13 @@ header.top{
       $("#wall-title").textContent = curSec.icon + " " + curSec.name;
       $("#wall-sub").textContent = view + " 班 · " +
         { no: "依編號排列", "new": "最新貼上的在前", likes: "讚最多的在前", cmts: "評論最多的在前" }[state.sort];
+      // 老師專用的分頁：學生看得到內容，但整個上傳區不出現
+      var canPost = !curSec.teacherOnly || me.isAdmin;
+      $("#dropzone").hidden = !canPost;
+      if (!canPost) { $("#composer").hidden = true; }
       $("#drop-copy").innerHTML = curSec.drop;
-      $("#btn-add").textContent = curSec.id === "video" ? "＋ 貼 YouTube 網址" : "＋ 其他方式貼上";
+      $("#btn-add").textContent = curSec.id === "video" ? "＋ 貼 YouTube 網址"
+        : curSec.id === "prompt" ? "＋ 貼一則提示詞" : "＋ 其他方式貼上";
       $("#w-file").accept = curSec.accept || "";
     }
   }
@@ -780,7 +808,8 @@ header.top{
     var box = $("#secs");
     box.textContent = "";
     SECTIONS.forEach(function (s) {
-      if (s.id === "other" && !me.isAdmin && !secCount(s)) { return; }   // 沒有這類作品就不擺空分頁
+      // 還沒有東西的分頁，學生端就不要擺一張空卡片（老師永遠看得到入口）
+      if (!me.isAdmin && !secCount(s) && (s.id === "other" || s.teacherOnly)) { return; }
       var card = el("button", "sec");
       card.type = "button";
       card.style.setProperty("--sec", s.color);
@@ -992,6 +1021,8 @@ header.top{
     curSec = s;
     state.cat = "all";
     state.filter = "all";
+    state.q = "";                 // 換分頁要把上一頁的搜尋字清掉，否則新的一頁會莫名其妙是空的
+    $("#q").value = "";
     lastSig = ""; lastIds = ""; cardIndex = {};
     state.works = []; state.comments = [];
     setCompType(s.post[0]);
@@ -1413,6 +1444,29 @@ header.top{
     });
   }, { rootMargin: "200px" }) : null;
 
+  /** 複製到剪貼簿。navigator.clipboard 在非 https 會不見，所以留一條舊路 */
+  function copyText(t) {
+    function oldWay() {
+      try {
+        var ta = document.createElement("textarea");
+        ta.value = t;
+        ta.style.cssText = "position:fixed;left:-9999px;top:0";
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, t.length);
+        var ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) { return false; }
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      // 新方法會因為沒有「使用者剛剛按過」而被擋下來，所以失敗要退回舊方法
+      return navigator.clipboard.writeText(t)
+        .then(function () { return true; }, function () { return oldWay(); });
+    }
+    return Promise.resolve(oldWay());
+  }
+
   function glyph(w) {
     var g = el("div", "glyph");
     var big = el("span", "big mono");
@@ -1430,7 +1484,13 @@ header.top{
   }
   function cardPreview(w) {
     var box = el("div", "prev");
-    if (w.type === "yt" && ytId(w.url)) {
+    if (w.type === "prompt") {
+      box.classList.add("prompt-prev");
+      var pt = el("pre", "ptext");
+      pt.textContent = w.text || "";
+      box.appendChild(pt);
+      var pb = el("span", "runtag"); pb.textContent = "💬 點開看全文"; box.appendChild(pb);
+    } else if (w.type === "yt" && ytId(w.url)) {
       var yi = el("img");
       yi.alt = "作品 #" + w.no;
       yi.loading = "lazy";
@@ -1470,7 +1530,8 @@ header.top{
       if (state.filter !== "all" && w.type !== state.filter) { return false; }
       if (!state.q) { return true; }
       if (String(w.no) === state.q) { return true; }
-      var hay = (w.author + " " + (w.tags || []).join(" ") + " " + (w.desc || "") + " " + (w.title || "")).toLowerCase();
+      var hay = (w.author + " " + (w.tags || []).join(" ") + " " + (w.desc || "") + " " +
+        (w.title || "") + " " + (w.text || "")).toLowerCase();
       return hay.indexOf(state.q) >= 0;
     });
     out.sort(function (a, b) {
@@ -1656,7 +1717,24 @@ header.top{
   function stageFor(w) {
     var stage = el("div", "stage");
     var inner = el("div", "stage-in");
-    if (w.type === "yt" && ytId(w.url)) {
+    if (w.type === "prompt") {
+      var pw = el("div", "prompt-stage");
+      var pre = el("pre");
+      pre.textContent = w.text || "";
+      var cp = el("button", "btn primary");
+      cp.type = "button";
+      cp.textContent = "複製提示詞";
+      cp.addEventListener("click", function () {
+        copyText(w.text || "").then(function (ok) {
+          cp.textContent = ok ? "✓ 已複製" : "複製不了，請手動選取";
+          setTimeout(function () { cp.textContent = "複製提示詞"; }, 2000);
+        });
+      });
+      pw.appendChild(cp);
+      pw.appendChild(pre);
+      inner.style.display = "block";
+      inner.appendChild(pw);
+    } else if (w.type === "yt" && ytId(w.url)) {
       var yf = el("iframe", "live");
       yf.src = "https://www.youtube-nocookie.com/embed/" + ytId(w.url) + "?rel=0";
       yf.allow = "accelerometer; encrypted-media; picture-in-picture; fullscreen";
@@ -1839,7 +1917,8 @@ header.top{
     av.style.cssText = "width:20px;height:20px;font-size:10px;background:" + avColor(w.avatar || w.author);
     av.textContent = initial(w.author);
     by.appendChild(av);
-    by.appendChild(document.createTextNode(w.author + " · " + w.cls + " 班 · " + ago(w.at)));
+    by.appendChild(document.createTextNode(w.author + " · " +
+      (w.cls === "*" ? "全校共用" : w.cls + " 班") + " · " + ago(w.at)));
     head.appendChild(by);
     if (w.desc) { var d = el("p", "desc"); d.textContent = w.desc; head.appendChild(d); }
     if (w.tags && w.tags.length) {
@@ -2099,10 +2178,14 @@ header.top{
     $("#f-file").hidden = mode !== "file";
     $("#f-url").hidden = mode !== "url";
     $("#f-yt").hidden = mode !== "yt";
+    $("#f-prompt").hidden = mode !== "prompt";
     if (mode === "file") { $("#w-file").accept = TYPES[k].accept || ""; }
     $("#comp-err").textContent = "";
   }
   setCompType("web");
+  $("#w-prompt").addEventListener("input", function (e) {
+    $("#prompt-count").textContent = e.target.value.length;
+  });
   /* YouTube 網址貼進來就先顯示縮圖，貼錯就看得出來 */
   $("#w-yt").addEventListener("input", function (e) {
     var id = ytId(e.target.value);
@@ -2147,10 +2230,12 @@ header.top{
     var code = $("#w-code").value;
     var url = $("#w-url").value.trim();
     var yturl = $("#w-yt").value.trim();
+    var ptext = $("#w-prompt").value.trim();
 
     if (mode === "code" && !code.trim()) { errBox.textContent = "把程式碼貼進來，同學才點得開。"; return; }
     if (mode === "url" && !/^https?:\/\/.+/i.test(url)) { errBox.textContent = "連結要以 http:// 或 https:// 開頭。"; return; }
     if (mode === "yt" && !ytId(yturl)) { errBox.textContent = "看不懂這個 YouTube 網址。到影片頁按「分享」，把網址整串複製過來。"; return; }
+    if (mode === "prompt" && !ptext) { errBox.textContent = "把提示詞貼進來。"; return; }
     if (mode === "file" && !pickedFiles.length) { errBox.textContent = "選至少一個要上傳的檔案。"; return; }
 
     ensureMe().then(function (ok) {
@@ -2162,6 +2247,7 @@ header.top{
       var cid = postCat;
       if (mode === "code") { job = api("postCode", cid, title, code, desc, tags); }
       else if (mode === "yt") { job = api("postYT", cid, title, yturl, desc, tags); }
+      else if (mode === "prompt") { job = api("postPrompt", cid, title, ptext, desc, tags); }
       else if (mode === "url") { job = api("postLink", cid, title, url, desc, tags); }
       else if (pickedFiles.length === 1) {
         job = uploadFile(pickedFiles[0], { title: title, desc: desc, tags: tags }, function (part, total) {
@@ -2185,7 +2271,7 @@ header.top{
       }
       job.then(function (result) {
         $("#composer").hidden = true;
-        ["#w-title", "#w-desc", "#w-tags", "#w-code", "#w-url", "#w-yt"].forEach(function (sel) { $(sel).value = ""; });
+        ["#w-title", "#w-desc", "#w-tags", "#w-code", "#w-url", "#w-yt", "#w-prompt"].forEach(function (sel) { $(sel).value = ""; });
         pickedFiles = []; $("#w-file").value = "";
         $("#drop-text").textContent = "點這裡選檔案（可以一次選很多個）";
         $("#ytprev").hidden = true;
