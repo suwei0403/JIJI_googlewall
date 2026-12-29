@@ -1398,8 +1398,25 @@ header.top{
     return SANDBOX_SHIM + code;
   }
 
-  /** 這件作品有沒有設定「外部執行網址」（需要攝影機的作品才會有） */
-  function runUrlOf(w) { return w.type === "web" && w.url ? w.url : ""; }
+  /* ------------------------------------------------------------------
+   * 作品執行站。
+   *
+   * 網頁作品不再直接塞進沙箱執行，而是交給這個網域去跑。
+   * 沙箱裡的頁面沒有網域身分，瀏覽器就不給攝影機、也不給 localStorage；
+   * 換到一個「和作品牆不同的網域」之後兩個都拿得回來，
+   * 而且因為網域不同，作品還是讀不到作品牆的管理者通行碼。
+   *
+   * 設成空字串就會退回原本的沙箱執行方式。
+   * ------------------------------------------------------------------ */
+  var RUN_HOST = "https://jiji-cam.suwei0403.workers.dev";
+
+  /** 這件作品要從哪個網址執行。老師填的「外部執行網址」優先。 */
+  function runUrlOf(w) {
+    if (w.type !== "web") { return ""; }
+    if (w.url) { return w.url; }
+    if (RUN_HOST && w.fileId) { return RUN_HOST + "/run?id=" + encodeURIComponent(w.fileId); }
+    return "";
+  }
 
   function sandboxFrame(w, live) {
     var f = el("iframe");
@@ -1538,7 +1555,7 @@ header.top{
       if (io) { io.observe(fr); } else { mountPreview(fr); }
       box.appendChild(fr);
       var t2 = el("span", "runtag");
-      t2.textContent = runUrlOf(w) ? "🎥 點開可以用攝影機" : "▶ 點開直接玩";
+      t2.textContent = "▶ 點開直接玩";
       box.appendChild(t2);
     } else {
       box.appendChild(glyph(w));
