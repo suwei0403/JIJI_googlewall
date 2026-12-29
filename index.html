@@ -171,6 +171,11 @@ header.top{
 .swatches{display:flex;gap:8px;flex-wrap:wrap}
 .swatch{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer}
 .swatch[aria-pressed="true"]{border-color:var(--ink);box-shadow:0 0 0 2px var(--surface) inset}
+.runurl{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid var(--line)}
+.runurl label{font-size:12px;color:var(--ink-3)}
+.runurl input{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-s);
+  padding:7px 10px;font-size:12.5px;color:var(--ink);font-family:"DM Mono",monospace}
+.runurl .btn{align-self:flex-start;padding:5px 14px;font-size:12.5px}
 .catmove{border:1px solid var(--line);background:var(--surface-2);border-radius:99px;padding:4px 10px;font-size:12.5px;color:var(--ink-2)}
 .catpick{display:grid;gap:6px}
 .catpick select{border:1px solid var(--line);background:var(--surface-2);border-radius:var(--r-m);padding:9px 11px;font-size:14px}
@@ -1393,11 +1398,28 @@ header.top{
     return SANDBOX_SHIM + code;
   }
 
+  /** 這件作品有沒有設定「外部執行網址」（需要攝影機的作品才會有） */
+  function runUrlOf(w) { return w.type === "web" && w.url ? w.url : ""; }
+
   function sandboxFrame(w, live) {
     var f = el("iframe");
-    f.setAttribute("sandbox", "allow-scripts allow-modals allow-popups allow-forms allow-pointer-lock");
     f.setAttribute("referrerpolicy", "no-referrer");
     f.setAttribute("allowfullscreen", "");
+    var run = runUrlOf(w);
+
+    if (run) {
+      /* 作品放在另一個網域。那邊有自己的網域身分，所以瀏覽器肯給鏡頭；
+         同時因為網域不同，作品也碰不到作品牆的資料。 */
+      f.setAttribute("sandbox",
+        "allow-scripts allow-same-origin allow-modals allow-popups allow-forms allow-pointer-lock");
+      f.allow = "camera; microphone; fullscreen; autoplay; display-capture";
+      f.title = "作品 #" + w.no + "（在 " + hostOf(run) + " 執行，可以用攝影機）";
+      if (live) { f.className = "live"; } else { f.setAttribute("tabindex", "-1"); }
+      f.src = run;
+      return f;
+    }
+
+    f.setAttribute("sandbox", "allow-scripts allow-modals allow-popups allow-forms allow-pointer-lock");
     f.allow = "fullscreen";
     f.title = "作品 #" + w.no + "（在沙箱中執行）";
     if (live) { f.className = "live"; } else { f.setAttribute("tabindex", "-1"); }
@@ -1406,6 +1428,7 @@ header.top{
     });
     return f;
   }
+  function hostOf(u) { try { return new URL(u).hostname; } catch (e) { return "外部網站"; } }
   /* 一面牆上如果同時跑十幾個遊戲，電腦會被吃垮。
      所以卡片預覽最多同時 4 個，而且打開某件作品來玩的時候，其他全部停下來。 */
   var MAX_PREVIEWS = 4;
@@ -1508,13 +1531,15 @@ header.top{
       img.addEventListener("error", function () { box.textContent = ""; box.appendChild(glyph(w)); });
       box.appendChild(img);
       if (w.type === "video") { var tag = el("span", "runtag"); tag.textContent = "▶ 播放"; box.appendChild(tag); }
-    } else if (w.type === "web" && w.fileId) {
+    } else if (w.type === "web" && (w.fileId || w.url)) {
       var fr = el("div", "frame");
       fr.dataset.id = w.id;
       frameHosts.push(fr);
       if (io) { io.observe(fr); } else { mountPreview(fr); }
       box.appendChild(fr);
-      var t2 = el("span", "runtag"); t2.textContent = "▶ 點開直接玩"; box.appendChild(t2);
+      var t2 = el("span", "runtag");
+      t2.textContent = runUrlOf(w) ? "🎥 點開可以用攝影機" : "▶ 點開直接玩";
+      box.appendChild(t2);
     } else {
       box.appendChild(glyph(w));
     }
@@ -1961,6 +1986,29 @@ header.top{
         }).catch(function (err) { toast(err.message); mv.disabled = false; });
       });
       acts.appendChild(mv);
+    }
+    if (me.isAdmin && w.type === "web") {
+      var rw = el("div", "runurl");
+      var rl = el("label");
+      rl.textContent = "外部執行網址（要用攝影機的作品才需要）";
+      var ri = el("input");
+      ri.type = "url";
+      ri.placeholder = "https://xxx.pages.dev/作品.html";
+      ri.value = w.url || "";
+      var rs = el("button", "btn");
+      rs.type = "button"; rs.textContent = "儲存";
+      rs.addEventListener("click", function () {
+        rs.disabled = true; rs.textContent = "存檔中…";
+        api("setRunUrl", w.id, ri.value.trim()).then(function () {
+          toast(ri.value.trim() ? "已設定，重開這件作品就會用新網址執行" : "已清除，改回沙箱執行");
+          closeSheet();
+          return reload();
+        }).catch(function (err) {
+          toast(err.message);
+        }).then(function () { rs.disabled = false; rs.textContent = "儲存"; });
+      });
+      rw.appendChild(rl); rw.appendChild(ri); rw.appendChild(rs);
+      side.appendChild(rw);
     }
     if (canDelete(w)) {
       var del = el("button", "act" + (cats.length ? "" : " spacer"));
