@@ -42,6 +42,8 @@
   --tint:#1B1F2C;
 }
 *{box-sizing:border-box}
+/* .cats、.links 這些有 display:grid / flex 的規則會蓋掉 hidden 屬性，所以這條要擺在最前面 */
+[hidden]{display:none!important}
 body{
   background:var(--ground); color:var(--ink);
   font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
